@@ -1,7 +1,8 @@
-"""Discover Skogsstyrelsen publications."""
+"""One source with independently checked website and shop collections."""
 
+from .webshop import WebshopSpider
 from .website import WebsiteSpider, parse_listing
 
 __all__ = ["COLLECTIONS", "parse_listing"]
 
-COLLECTIONS = {"website": WebsiteSpider}
+COLLECTIONS = {"website": WebsiteSpider, "webshop": WebshopSpider}

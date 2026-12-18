@@ -1549,6 +1549,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "scrapy" },
+    { name = "w3lib" },
 ]
 
 [package.dev-dependencies]
@@ -1558,7 +1559,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "scrapy", specifier = ">=2.20,<3" }]
+requires-dist = [
+    { name = "scrapy", specifier = ">=2.20,<3" },
+    { name = "w3lib", specifier = ">=2.1" },
+]
 
 [package.metadata.requires-dev]
 dev = [
