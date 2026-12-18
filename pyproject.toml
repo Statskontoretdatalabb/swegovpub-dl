@@ -18,6 +18,10 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.12"]
+publishing = [
+    "huggingface-hub>=1,<2",
+    "pyarrow>=20",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
