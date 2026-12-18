@@ -39,15 +39,16 @@ Use [add-source](.agents/skills/swegovpub-add-source/SKILL.md) or
 - Keep imports side-effect free and parsers testable offline. Each spider's
   check(records) raises ValueError on suspect coverage. Fail incomplete pagination,
   request errors, challenge pages and conflicting IDs. Never silently truncate.
-- Keep Git fields explicitly allowlisted. Update the Parquet schema and round-trip
-  tests with model changes. See [publishing](docs/publishing.md) for recovery.
+- Keep minimal JSON fields explicitly allowlisted. Coordinate model changes with
+  [swegovpub-catalogue](https://github.com/Statskontoretdatalabb/swegovpub-catalogue),
+  which owns the Parquet schema, publication tests and daily refresh.
 
 ## Verification
 
 ```sh
-uv run --locked --group publishing ruff check
-uv run --locked --group publishing ruff format --check
-uv run --locked --group publishing pytest -q
+uv run --locked ruff check
+uv run --locked ruff format --check
+uv run --locked pytest -q
 uv build
 ```
 

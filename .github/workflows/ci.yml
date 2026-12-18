@@ -20,10 +20,10 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: true
-      - run: uv sync --locked --group publishing
-      - run: uv run --locked --group publishing ruff check
-      - run: uv run --locked --group publishing ruff format --check
-      - run: uv run --locked --group publishing pytest -q
+      - run: uv sync --locked
+      - run: uv run --locked ruff check
+      - run: uv run --locked ruff format --check
+      - run: uv run --locked pytest -q
       - run: uv build
 
   live:
