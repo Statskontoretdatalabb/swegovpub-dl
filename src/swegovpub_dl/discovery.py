@@ -63,6 +63,10 @@ async def _crawl(source: str, collection: str) -> list[Publication]:
     await runner.crawl(crawler)
 
     stats = crawler.stats.get_stats()
+    requests = stats.get("downloader/request_count", 0)
+    timeouts = stats.get("downloader/exception_type_count/scrapy.exceptions.DownloadTimeoutError")
+    if requests and timeouts == requests and not items and not stats.get("spider_exceptions/count"):
+        raise TimeoutError(f"All {requests} requests to {source}/{collection} timed out")
     if stats.get("finish_reason") != "finished" or any(
         stats.get(key)
         for key in (

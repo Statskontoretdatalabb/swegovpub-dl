@@ -3,6 +3,7 @@
 import re
 from collections.abc import Iterator
 from hashlib import sha256
+from typing import ClassVar
 from urllib.parse import urldefrag, urlsplit
 
 import scrapy
@@ -47,6 +48,7 @@ def parse_listing(response: HtmlResponse) -> Iterator[Publication]:
 
 class WebsiteSpider(scrapy.Spider):
     name = "skogsstyrelsen.website"
+    custom_settings: ClassVar = {"DOWNLOAD_TIMEOUT": 10}
     allowed_domains = ("skogsstyrelsen.se",)
     start_urls = (LISTING,)
 

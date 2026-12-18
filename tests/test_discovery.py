@@ -151,3 +151,20 @@ def test_check_all_continues_after_errors(monkeypatch, capsys):
     out, err = capsys.readouterr()
     assert "sample/website" in err
     assert "sample/archive: 1 publications" in out
+
+
+@pytest.mark.parametrize(("timeouts", "error"), [(3, TimeoutError), (2, ValueError)])
+def test_only_classify_complete_timeouts(monkeypatch, timeouts, error):
+    from unittest.mock import AsyncMock, Mock
+
+    runner = Mock()
+    runner.crawl = AsyncMock()
+    runner.create_crawler.return_value.stats.get_stats.return_value = {
+        "finish_reason": "finished",
+        "retry/max_reached": 1,
+        "downloader/request_count": 3,
+        "downloader/exception_type_count/scrapy.exceptions.DownloadTimeoutError": timeouts,
+    }
+    monkeypatch.setattr("swegovpub_dl.discovery.AsyncCrawlerRunner", lambda settings: runner)
+    with pytest.raises(error):
+        asyncio.run(discover("sample"))
