@@ -10,14 +10,18 @@ import scrapy
 from scrapy.http import HtmlResponse
 
 from ...models import Publication, Resource
+from .series import NUMBER, series_order
 
 LISTING = "https://www.skogsstyrelsen.se/om-oss/rapporter-bocker-och-broschyrer/"
-# The agency uses "2026-01", "2022 01" and "2017:01." in different years.
-SERIES = re.compile(r"^((?:Rapport|Meddelande) (\d{4})[-: ]\d+)\.?\s+", re.IGNORECASE)
+SERIES = re.compile(rf"^((?:Rapport|Meddelande) {NUMBER})\.?\s+", re.IGNORECASE)
 SUFFIX = re.compile(r"(?:\.\s*pdf)?(?:\s+-\s+([\d.,]+\s*[KMG]B))?$", re.IGNORECASE)
 
 
 def parse_listing(response: HtmlResponse) -> Iterator[Publication]:
+    yield from sorted(_entries(response), key=series_order)
+
+
+def _entries(response: HtmlResponse) -> Iterator[Publication]:
     for link in response.css("main ul.file-list a[href]"):
         url, _ = urldefrag(response.urljoin(link.attrib["href"]))
         if not urlsplit(url).path.lower().endswith(".pdf"):

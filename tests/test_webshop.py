@@ -48,7 +48,7 @@ def test_webshop_paginates_by_articles_and_keeps_all_pdfs():
     records = checked_records(
         "skogsstyrelsen", list(spider.parse(page(4, report, other))), "webshop"
     )
-    notice, comparison, booklet = records
+    comparison, notice, booklet = records
     assert booklet.identifier is booklet.issued is None
     assert notice.title == "Rekommendationer"
     assert notice.raw_source_metadata["name"] == pair["name"]["sv"]
@@ -82,6 +82,23 @@ def test_never_yields_partial_catalogue(next_page, reason):
     assert more.url == API
     with pytest.raises(ValueError, match=reason):
         list(spider.parse(next_page))
+
+
+def test_webshop_orders_lettered_reports_and_preserves_unnumbered_order():
+    names = [
+        "Broschyr",
+        "Rapport 2001:11G Skog",
+        "Rapport 2001:8B Skog",
+        "Folder",
+        "Rapport 2001:8a Skog",
+        "Rapport 2001:8 Skog",
+        "Meddelande 1999:10 Skog",
+    ]
+    articles = [article(i, name, f"{i}.pdf") for i, name in enumerate(names)]
+    records = list(WebshopSpider().parse(page(len(names), *articles)))
+    assert [r.raw_source_metadata["name"] for r in records] == [
+        names[i] for i in [6, 5, 4, 2, 1, 0, 3]
+    ]
 
 
 def test_missing_attachments_field_is_a_schema_error():

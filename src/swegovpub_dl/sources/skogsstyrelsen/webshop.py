@@ -9,6 +9,7 @@ from scrapy.http import JsonRequest, TextResponse
 from w3lib.html import remove_tags, replace_entities
 
 from ...models import Publication, Resource
+from .series import NUMBER, series_order
 
 API = "https://shop.skogsstyrelsen.se/backend/jsonrpc/v1?webshop=9098&auth=&session=&language=sv"
 FIELDS = {
@@ -21,7 +22,7 @@ FIELDS = {
     "introductionText": "sv",
 }
 # Some older entries end in the series number, including lettered subreports.
-SERIES = re.compile(r"\b(?:Rappp?ort|Meddelande)\s+(\d{4})[: -]\d+[a-z]?\b", re.IGNORECASE)
+SERIES = re.compile(rf"\b(?:Rappp?ort|Meddelande)\s+{NUMBER}\b", re.IGNORECASE)
 
 
 def clean(value: str) -> str:
@@ -113,7 +114,7 @@ class WebshopSpider(scrapy.Spider):
         if len(self.seen) < total:
             yield self.request_page()
         else:
-            yield from self.records
+            yield from sorted(self.records, key=series_order)
 
     @staticmethod
     def check(records: list[Publication]) -> None:

@@ -4,6 +4,7 @@ import pytest
 from scrapy.http import HtmlResponse
 
 from swegovpub_dl.discovery import checked_records
+from swegovpub_dl.sources.skogsstyrelsen import COLLECTIONS
 from swegovpub_dl.sources.skogsstyrelsen.website import LISTING, WebsiteSpider, parse_listing
 
 FIXTURE = Path(__file__).parent / "fixtures" / "skogsstyrelsen.html"
@@ -18,11 +19,18 @@ def test_listing():
     assert len(items) == 7
     records = checked_records("skogsstyrelsen", items)
     assert len(records) == 6
-    assert records == items[:4] + items[5:]  # Keep the first occurrence in listing order.
+    assert [p.identifier for p in records] == [
+        "Meddelande 2017:03",
+        "Rapport 2017:06",
+        "Rapport 2022 20",
+        "Rapport 2023-01",
+        "Rapport 2023-10",
+        "Rapport 2023-10",
+    ]
     assert all(p.context_url == LISTING for p in records)
     pair = [p for p in records if p.identifier == "Rapport 2023-10"]
     assert len({p.id for p in pair}) == 2
-    assert {p.language for p in pair} == {"en", None}
+    assert [p.language for p in pair] == ["en", None]
     assert "Effektanalys av några skogliga åtgärder" in {p.title for p in pair}
     by_number = {p.identifier: p for p in records}
     assert by_number["Meddelande 2017:03"].title == "Regeringsuppdrag"
@@ -32,6 +40,22 @@ def test_listing():
     assert report.issued == "2022"
     assert report.resources[0].url == "https://www.skogsstyrelsen.se/reports/2022-20.PDF?v=3"
     assert report.resources[0].label.endswith("1,17 MB")
+
+
+def test_backfilled_report_inserts_before_later_number():
+    assert list(COLLECTIONS) == ["webshop", "website"]
+    links = "".join(
+        f'<li><a href="{number}.pdf">Rapport {number} Test</a></li>'
+        for number in ["2026-16", "2026-2", "2025-20", "2026-12", "2026-15"]
+    )
+    html = f'<main><ul class="file-list">{links}</ul></main>'
+    assert [p.identifier for p in parse_listing(response(html.encode()))] == [
+        "Rapport 2025-20",
+        "Rapport 2026-2",
+        "Rapport 2026-12",
+        "Rapport 2026-15",
+        "Rapport 2026-16",
+    ]
 
 
 def test_keep_unrecognised_label():
