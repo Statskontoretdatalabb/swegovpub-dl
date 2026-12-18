@@ -170,3 +170,28 @@ def test_only_classify_complete_timeouts(monkeypatch, timeouts, error):
     monkeypatch.setattr("swegovpub_dl.discovery.AsyncCrawlerRunner", lambda settings: runner)
     with pytest.raises(error):
         asyncio.run(discover("sample"))
+
+
+def test_known_timeout_requires_explicit_opt_in_and_a_healthy_collection(monkeypatch, capsys):
+    monkeypatch.setattr(
+        cli, "SOURCES", {"sample": {"website": OfflineSpider, "archive": ArchiveSpider}}
+    )
+    error = TimeoutError("No response")
+
+    async def fetch(source, collection):
+        if collection == "website":
+            raise error
+        return [publication("a")]
+
+    monkeypatch.setattr(cli, "discover", fetch)
+    args = ["swegovpub-dl", "--check"]
+    monkeypatch.setattr(sys, "argv", args)
+    assert cli.main() == 1
+    args.extend(["--warn-on-timeout", "sample/website"])
+    assert cli.main() == 0
+    assert "::warning::sample/website" in capsys.readouterr().err
+    error = ValueError("Bad listing")
+    assert cli.main() == 1
+    error = TimeoutError("No response")
+    args.extend(["sample", "--collection", "website"])
+    assert cli.main() == 1

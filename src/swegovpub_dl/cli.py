@@ -36,18 +36,23 @@ def write_snapshot(path: Path, data: str) -> None:
         candidate.replace(path)
 
 
-async def check(source: str | None, collection: str | None) -> int:
+async def check(source: str | None, collection: str | None, warn_on_timeout: list[str]) -> int:
     failures = 0
+    successes = 0
     for name in [source] if source else SOURCES:
         for part in [collection] if collection else SOURCES[name]:
             try:
                 records = await discover(name, part)
             except Exception as exc:  # noqa: BLE001 - check the remaining collections
+                if isinstance(exc, TimeoutError) and f"{name}/{part}" in warn_on_timeout:
+                    print(f"::warning::{name}/{part}: {exc}", file=sys.stderr)
+                    continue
                 print(f"{name}/{part}: {exc}", file=sys.stderr)
                 failures += 1
             else:
+                successes += 1
                 print(f"{name}/{part}: {len(records)} publications")
-    return int(bool(failures))
+    return int(bool(failures) or not successes)
 
 
 def main() -> int:
@@ -55,11 +60,20 @@ def main() -> int:
     parser.add_argument("source", nargs="?", choices=sorted(SOURCES))
     parser.add_argument("--collection", help="Select a single collection within a source")
     parser.add_argument("--minimal", action="store_true", help="Use the Git catalogue fields")
+    parser.add_argument(
+        "--warn-on-timeout",
+        action="append",
+        default=[],
+        metavar="SOURCE/COLLECTION",
+        help="During --check, warn on a known timeout if another collection succeeds",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--list-sources", action="store_true", help="List sources and collections")
     mode.add_argument("--check", action="store_true", help="Run live checks for one or all sources")
     mode.add_argument("-o", "--output", type=Path, help="Replace a .json or .jsonl file on success")
     args = parser.parse_args()
+    if args.warn_on_timeout and not args.check:
+        parser.error("--warn-on-timeout requires --check")
     if args.list_sources:
         for name, parts in sorted(SOURCES.items()):
             print(f"{name}: {', '.join(parts)}")
@@ -74,7 +88,7 @@ def main() -> int:
     logger.addFilter(_keep_diagnostic)
     try:
         if args.check:
-            return asyncio.run(check(args.source, args.collection))
+            return asyncio.run(check(args.source, args.collection, args.warn_on_timeout))
         records = asyncio.run(discover(args.source, args.collection))
         data = serialize(
             records,
