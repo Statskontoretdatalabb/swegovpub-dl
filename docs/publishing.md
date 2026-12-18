@@ -15,5 +15,9 @@ The workflow publishes changed Parquet files to Hugging Face, then commits minim
 JSON to the Git `data` branch. Failed collections retain their last successful
 records. Without a baseline, the workflow skips that agency and reports failure.
 
+For collections unreachable from hosted runners, list space-separated
+`source/collection` keys in `RETAIN_ON_TIMEOUT`. A complete timeout with a baseline
+then triggers a warning. Live checks still fail.
+
 Check the Actions summary for affected collections. Rerun after a failed push
 to bring Git back in sync.

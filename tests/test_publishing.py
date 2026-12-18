@@ -117,3 +117,31 @@ def test_remote_failure_then_reconcile_git(tmp_path, collections, monkeypatch):
     assert json.loads(target.read_bytes()) == [
         r.to_dict(minimal=True) for r in collections.values()
     ]
+
+
+def test_timeout_warning_requires_opt_in_and_baseline(tmp_path, collections, monkeypatch, capsys):
+    def publish():
+        return asyncio.run(publisher.publish(tmp_path, tmp_path))
+
+    monkeypatch.setenv("RETAIN_ON_TIMEOUT", "sample/website")
+    real = publisher.discover
+
+    async def timeout(source, collection):
+        if collection == "website":
+            raise TimeoutError("All requests timed out")
+        return await real(source, collection)
+
+    monkeypatch.setattr(publisher, "discover", timeout)
+    assert not publish()
+    monkeypatch.setattr(publisher, "discover", real)
+    assert publish()
+    monkeypatch.setattr(publisher, "discover", timeout)
+    assert publish()
+    assert "::warning::All requests timed out" in capsys.readouterr().out
+    assert publisher.read_parquet(tmp_path / "data/sample.parquet") == list(collections.values())
+    monkeypatch.delenv("RETAIN_ON_TIMEOUT")
+    assert not publish()
+    monkeypatch.setenv("RETAIN_ON_TIMEOUT", "sample/website")
+    monkeypatch.setattr(publisher, "discover", real)
+    del collections["website"]
+    assert not publish()

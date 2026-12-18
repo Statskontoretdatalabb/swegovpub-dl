@@ -105,12 +105,18 @@ async def refresh(source, previous, summary):
         old = [r for r in previous if r.collection == collection]
         try:
             current = await discover(source, collection)
-        except Exception:
-            logger.exception("Discovery failed for %s/%s", source, collection)
-            failed = True
-            incomplete |= not old
+        except Exception as exc:
             current = old
-            status = "retained" if old else "no baseline"
+            key = f"{source}/{collection}"
+            allowed = os.getenv("RETAIN_ON_TIMEOUT", "").split()
+            if old and isinstance(exc, TimeoutError) and key in allowed:
+                status = "timed out, retained"
+                print(f"::warning::{exc}. Keeping {len(old)} previous records.")
+            else:
+                logger.exception("Discovery failed for %s", key)
+                failed = True
+                incomplete |= not old
+                status = "retained" if old else "no baseline"
         else:
             status = "ok"
         added, updated, removed, same = changes(old, current)
