@@ -1,0 +1,29 @@
+[project]
+name = "swegovpub-dl"
+version = "0.1.0"
+description = "Discover Swedish public sector publications and their PDF links"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "scrapy>=2.20,<3",
+]
+
+[project.scripts]
+swegovpub-dl = "swegovpub_dl.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.12"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B"]
