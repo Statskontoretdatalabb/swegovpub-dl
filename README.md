@@ -2,7 +2,9 @@
 
 Find Swedish public sector publications and get straight to the PDFs.
 
-Each record links to the source page and its PDFs.
+Each record links to the source page and its PDFs. Published catalogues live
+on the `data` branch as JSON, with richer metadata on
+[Hugging Face](https://huggingface.co/datasets/Statskontoretdatalabb/SweGovPub-Catalogue).
 
 **Build a fresh catalogue** with [uv](https://docs.astral.sh/uv/) from this checkout.
 

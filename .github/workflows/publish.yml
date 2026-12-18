@@ -1,0 +1,68 @@
+name: Publish catalogues
+
+on:
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-catalogues
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.ref_name == github.event.repository.default_branch &&
+      (github.event_name == 'workflow_dispatch' ||
+       github.repository == 'Statskontoretdatalabb/swegovpub-dl' ||
+       vars.HF_DATASET_REPO_ID != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HF_DATASET_REPO_ID: >-
+        ${{ vars.HF_DATASET_REPO_ID ||
+            (github.repository == 'Statskontoretdatalabb/swegovpub-dl' &&
+             'Statskontoretdatalabb/SweGovPub-Catalogue') || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Prepare data branch
+        run: |
+          : "${HF_DATASET_REPO_ID:?Set the HF_DATASET_REPO_ID repository variable}"
+          dest="$RUNNER_TEMP/catalogue-git"
+          branch=$(git ls-remote --heads origin refs/heads/data)
+          if [[ -n "$branch" ]]; then
+            git fetch --depth=1 origin refs/heads/data:refs/heads/data
+            git worktree add "$dest" data
+          else
+            git worktree add --orphan -b data "$dest"
+          fi
+      - name: Discover and publish changed Parquet files
+        id: publish
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          : "${HF_TOKEN:?Set the HF_TOKEN repository secret}"
+          status=0
+          uv run --locked --no-dev --group publishing python -m scripts.publish_catalogue \
+            --repo "$HF_DATASET_REPO_ID" --git-dir "$RUNNER_TEMP/catalogue-git" || status=$?
+          if [[ $status != 0 && $status != 3 ]]; then exit "$status"; fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Commit validated snapshots and report partial failures
+        env:
+          STATUS: ${{ steps.publish.outputs.status }}
+        run: |
+          dest="$RUNNER_TEMP/catalogue-git"
+          git -C "$dest" add --all
+          if ! git -C "$dest" diff --cached --quiet; then
+            git -C "$dest" -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m 'Refresh publication catalogues'
+            git push origin refs/heads/data:refs/heads/data
+          fi
+          exit "$STATUS"
