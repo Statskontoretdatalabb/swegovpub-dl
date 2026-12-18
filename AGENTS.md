@@ -1,9 +1,22 @@
 # Working on swegovpub-dl
 
-Keep the root README short and focused on reusing data and the package. Put
-implementation details in docs/ and a few lines of coverage and caveats in each
-source's README.md. Keep discovery independent of publishing. PDF acquisition,
-bytes, content hashes, duplicate and failure ledgers, and text extraction belong downstream.
+## Documentation limits
+
+Write the minimum needed to use the result. Stay below these limits.
+
+- Root `README.md` — 60 words of prose maximum. One pitch, data links, one CLI
+  example and one Python example. No internals, setup guides or source list.
+  Leave it alone when adding or fixing a source.
+- `src/swegovpub_dl/sources/<source>/README.md` — the only place for source
+  documentation. Agency name, then one linked bullet per collection, at most
+  15 words each. Say what users can find. Mention a gap only if it affects coverage.
+- `docs/` — shared implementation or operation instructions only, at most
+  150 words per topic. Never put agency notes, comparisons or crawl studies here.
+- Keep parser details, robots rules, API calls and pagination in code and tests.
+  Report investigation notes and counts in chat. Never add a separate write-up.
+
+Before committing, check the changed Markdown against these limits. Count visible
+text, excluding headings, URLs and code blocks. Remove repetition.
 
 ## Source work
 
@@ -15,8 +28,9 @@ Use [add-source](.agents/skills/swegovpub-add-source/SKILL.md) or
   Its COLLECTIONS maps stable names to spiders. Separate independently failing
   catalogues within an agency. Keep selectors, navigation and checks local.
 - Schedule requests through Scrapy. Prefer public feeds or APIs to browsers.
-  Keep TLS verification, throttling and robots enabled. The only approved robots
-  exception is the public Skogsstyrelsen shop count/list POST, without redirects.
+  Keep TLS verification, throttling and robots enabled. Never broaden exceptions.
+- Keep discovery independent of publishing. Leave PDF acquisition, hashing,
+  deduplication and text extraction downstream.
 - Yield typed Publication objects. Prefer stable source IDs. Preserve editions,
   printed identifiers, file labels and meaningful query parameters. Require absolute
   HTTP(S) URLs. Keep unknown fields empty and distinguish page metadata from publication metadata.
