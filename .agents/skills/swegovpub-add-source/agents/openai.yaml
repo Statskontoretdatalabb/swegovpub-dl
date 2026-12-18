@@ -1,0 +1,4 @@
+interface:
+  display_name: "Add a publication source"
+  short_description: "Implement and verify an agency scraper in swegovpub-dl"
+  default_prompt: "Use $swegovpub-add-source to add an agency to swegovpub-dl and test discovery."

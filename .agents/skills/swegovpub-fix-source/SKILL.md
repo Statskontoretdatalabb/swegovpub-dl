@@ -1,0 +1,14 @@
+---
+name: swegovpub-fix-source
+description: Diagnose and repair a failing swegovpub-dl source or collection, including missing publications, stale pagination, metadata drift, duplicate IDs and misleading success on blocked pages.
+---
+
+# Repair a publication source
+
+Read AGENTS.md, the affected package README, checks and fixtures. Preserve the last good snapshot. Use a fresh path under catalogue/ for every candidate.
+
+1. Check the Actions summary. Reproduce with offline tests and `uv run --locked swegovpub-dl SOURCE --collection NAME --check`. Inspect status, redirects and body. Challenge pages and JSON-RPC errors can return HTTP 200. Compare local and hosted access before changing selectors. Keep access failures visible.
+2. Compare consecutive pages, distinct IDs and PDF URLs with earlier snapshots and independent listings, sitemaps or counts. Inspect the oldest and newest sections, moved archives, cross-listings, translations and additional attachments. Distinguish missing attachment fields from empty arrays.
+3. Capture a reduced failing fixture. Repair the smallest affected parser or navigation step. Preserve old valid cases, IDs and published identifiers. Replace a vanished reference check only with evidence and equally specific coverage.
+4. Run AGENTS.md verification and the whole source's live check. Compare both `-o candidate.json` and `--minimal -o minimal.json` against prior records. Inspect descriptions, labels and resource lists even when Git is unchanged. Explain unexpected removals or ID churn.
+5. Update the short source README if coverage changed. Report cause, counts and remaining access limits. Leave publication to the workflow. Never bypass a failing check to refresh a snapshot.

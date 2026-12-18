@@ -1,0 +1,4 @@
+interface:
+  display_name: "Repair a publication source"
+  short_description: "Diagnose a failing swegovpub-dl scraper and test the fix"
+  default_prompt: "Use $swegovpub-fix-source to investigate a failing agency scraper and verify the repair."
