@@ -48,7 +48,7 @@ def test_webshop_paginates_by_articles_and_keeps_all_pdfs():
     records = checked_records(
         "skogsstyrelsen", list(spider.parse(page(4, report, other))), "webshop"
     )
-    booklet, notice, comparison = records
+    notice, comparison, booklet = records
     assert booklet.identifier is booklet.issued is None
     assert notice.title == "Rekommendationer"
     assert notice.raw_source_metadata["name"] == pair["name"]["sv"]

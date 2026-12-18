@@ -129,7 +129,7 @@ async def refresh(source, previous, summary):
         return None, True
     if len({r.id for r in records}) != len(records):
         raise ValueError(f"Overlapping IDs for {source}")
-    return sorted(records, key=lambda r: r.id), failed
+    return records, failed
 
 
 def report_changes(summary: list[str]) -> None:

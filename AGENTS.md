@@ -27,6 +27,8 @@ Use [add-source](.agents/skills/swegovpub-add-source/SKILL.md) or
 - Register each agency's package under src/swegovpub_dl/sources/ in SOURCES.
   Its COLLECTIONS maps stable names to spiders. Separate independently failing
   catalogues within an agency. Keep selectors, navigation and checks local.
+- Emit records in listing order, even when detail requests complete out of order.
+  Preserve collection order and use stable IDs for matching only.
 - Schedule requests through Scrapy. Prefer public feeds or APIs to browsers.
   Keep TLS verification, throttling and robots enabled. Never broaden exceptions.
 - Keep discovery independent of publishing. Leave PDF acquisition, hashing,

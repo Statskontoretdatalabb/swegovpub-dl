@@ -45,7 +45,7 @@ def checked_records(
                 raise ValueError(f"Invalid URL for {item.id}: {url}")
         if unique.setdefault(item.id, item) != item:
             raise ValueError(f"Conflicting records for {item.id}")
-    records = sorted(unique.values(), key=lambda item: item.id)
+    records = list(unique.values())
     SOURCES[source][collection].check(records)
     return records
 
@@ -81,7 +81,7 @@ async def _crawl(source: str, collection: str) -> list[Publication]:
 
 
 async def discover(source: str, collection: str | None = None) -> list[Publication]:
-    """Fetch a complete source or a single independently validated collection."""
+    """Return publications in collection order, preserving each spider's listing order."""
     if source not in SOURCES:
         raise ValueError(f"Unknown source: {source}")
     if collection is not None:
@@ -94,4 +94,4 @@ async def discover(source: str, collection: str | None = None) -> list[Publicati
         records.extend(await _crawl(source, name))
     if len({r.id for r in records}) != len(records):
         raise ValueError(f"Overlapping collection IDs for {source}")
-    return sorted(records, key=lambda r: r.id)
+    return records

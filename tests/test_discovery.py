@@ -43,7 +43,7 @@ def test_reusable_runner():
     async def run():
         first = await discover("sample")
         second = await discover("sample")
-        assert first == second == [publication("a"), publication("b")]
+        assert first == second == [publication("b"), publication("a")]
 
     asyncio.run(run())
 
@@ -69,9 +69,9 @@ def test_snapshot(tmp_path, monkeypatch):
     assert cli.main() == 0
     data = path.read_bytes()
     rows = [json.loads(line) for line in data.splitlines()]
-    assert [row["id"] for row in rows] == ["sample:a", "sample:b"]
+    assert [row["id"] for row in rows] == ["sample:b", "sample:a"]
     assert rows[0]["schema_version"] == 1
-    assert rows[0]["resources"][0]["url"] == "https://example.org/a.pdf"
+    assert rows[0]["resources"][0]["url"] == "https://example.org/b.pdf"
     assert "Årsrapport" in data.decode()
     assert cli.main() == 0
     assert path.read_bytes() == data
@@ -123,8 +123,8 @@ class ArchiveSpider(Spider):
 def test_combined_and_single_collection(tmp_path, monkeypatch):
     monkeypatch.setitem(SOURCES["sample"], "archive", ArchiveSpider)
     combined = asyncio.run(discover("sample"))
-    assert [r.id for r in combined] == ["sample:0", "sample:a", "sample:b"]
-    assert combined[0].description == "Long description"
+    assert [r.id for r in combined] == ["sample:b", "sample:a", "sample:0"]
+    assert combined[2].description == "Long description"
     path = tmp_path / "sample.json"
     monkeypatch.setattr(
         sys,

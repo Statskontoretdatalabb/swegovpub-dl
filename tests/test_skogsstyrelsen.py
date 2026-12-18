@@ -18,6 +18,7 @@ def test_listing():
     assert len(items) == 7
     records = checked_records("skogsstyrelsen", items)
     assert len(records) == 6
+    assert records == items[:4] + items[5:]  # Keep the first occurrence in listing order.
     assert all(p.context_url == LISTING for p in records)
     pair = [p for p in records if p.identifier == "Rapport 2023-10"]
     assert len({p.id for p in pair}) == 2

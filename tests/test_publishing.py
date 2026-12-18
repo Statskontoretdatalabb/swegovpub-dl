@@ -28,7 +28,7 @@ def collections(monkeypatch):
             creators=("Anna",),
             raw_source_metadata={"name": "År"},
         )
-        for name in ("webshop", "website")
+        for name in ("website", "webshop")
     }
 
     async def discover(source, collection):
@@ -78,7 +78,7 @@ def test_partial_failure_requires_baseline(tmp_path, collections, capsys):
     collections["website"] = replace(collections["website"], title="New")
     assert not publish()
     rows = publisher.read_parquet(tmp_path / "data/sample.parquet")
-    assert rows == [old, collections["website"]]
+    assert rows == [collections["website"], old]
     assert json.loads((tmp_path / "publications/sample.json").read_bytes()) == [
         r.to_dict(minimal=True) for r in rows
     ]
@@ -145,3 +145,13 @@ def test_timeout_warning_requires_opt_in_and_baseline(tmp_path, collections, mon
     monkeypatch.setattr(publisher, "discover", real)
     del collections["website"]
     assert not publish()
+
+
+def test_reorder_only_change_updates_both_catalogues(tmp_path, collections):
+    rows = list(collections.values())
+    full = tmp_path / "data/sample.parquet"
+    publisher.write_parquet(full, rows[::-1])
+    assert asyncio.run(publisher.publish(tmp_path, tmp_path))
+    assert publisher.read_parquet(full) == rows
+    git = json.loads((tmp_path / "publications/sample.json").read_bytes())
+    assert [r["id"] for r in git] == [r.id for r in rows]
