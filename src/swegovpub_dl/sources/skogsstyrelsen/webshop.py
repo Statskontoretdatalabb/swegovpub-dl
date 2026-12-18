@@ -9,7 +9,7 @@ from scrapy.http import JsonRequest, TextResponse
 from w3lib.html import remove_tags, replace_entities
 
 from ...models import Publication, Resource
-from .series import NUMBER, series_order
+from .series import SERIES, series_order
 
 API = "https://shop.skogsstyrelsen.se/backend/jsonrpc/v1?webshop=9098&auth=&session=&language=sv"
 FIELDS = {
@@ -21,8 +21,6 @@ FIELDS = {
     "description": "sv",
     "introductionText": "sv",
 }
-# Some older entries end in the series number, including lettered subreports.
-SERIES = re.compile(rf"\b(?:Rappp?ort|Meddelande)\s+{NUMBER}\b", re.IGNORECASE)
 
 
 def clean(value: str) -> str:
@@ -56,7 +54,7 @@ def parse_article(article: dict) -> Publication | None:
         collection="webshop",
         title=title,
         identifier=match[0] if match else None,
-        issued=match[1] if match else None,
+        issued=match["year"] if match else None,
         article_number=article.get("articleNumber") or None,
         context_url=article["url"]["sv"],
         resources=tuple(files.values()),

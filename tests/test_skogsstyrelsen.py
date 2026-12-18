@@ -4,7 +4,7 @@ import pytest
 from scrapy.http import HtmlResponse
 
 from swegovpub_dl.discovery import checked_records
-from swegovpub_dl.sources.skogsstyrelsen import COLLECTIONS
+from swegovpub_dl.sources.skogsstyrelsen import COLLECTIONS, ReportId, parse_report_id
 from swegovpub_dl.sources.skogsstyrelsen.website import LISTING, WebsiteSpider, parse_listing
 
 FIXTURE = Path(__file__).parent / "fixtures" / "skogsstyrelsen.html"
@@ -12,6 +12,22 @@ FIXTURE = Path(__file__).parent / "fixtures" / "skogsstyrelsen.html"
 
 def response(body: bytes) -> HtmlResponse:
     return HtmlResponse(url=LISTING, body=body, encoding="utf-8")
+
+
+@pytest.mark.parametrize("label", ["2026:2", "Rapport 2026-02", "Meddelande 2026 2"])
+def test_report_id(label):
+    parsed = parse_report_id(label)
+    assert parsed == ReportId(2026, 2, "")
+    assert str(parsed) == "2026:02"
+    assert parsed < parse_report_id("2026:10")
+
+
+def test_historical_ids():
+    assert str(parse_report_id("Rapport 1988:1")) == "1988:01"
+    assert str(parse_report_id("Rappport 2001:8O")) == "2001:08o"
+    assert parse_report_id("1997-2000") is None
+    assert parse_report_id("Skog 2026:15") is None
+    assert parse_report_id(None) is None
 
 
 def test_listing():

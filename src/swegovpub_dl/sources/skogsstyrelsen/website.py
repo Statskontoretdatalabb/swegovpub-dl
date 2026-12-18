@@ -10,10 +10,9 @@ import scrapy
 from scrapy.http import HtmlResponse
 
 from ...models import Publication, Resource
-from .series import NUMBER, series_order
+from .series import SERIES, series_order
 
 LISTING = "https://www.skogsstyrelsen.se/om-oss/rapporter-bocker-och-broschyrer/"
-SERIES = re.compile(rf"^((?:Rapport|Meddelande) {NUMBER})\.?\s+", re.IGNORECASE)
 SUFFIX = re.compile(r"(?:\.\s*pdf)?(?:\s+-\s+([\d.,]+\s*[KMG]B))?$", re.IGNORECASE)
 
 
@@ -31,7 +30,7 @@ def _entries(response: HtmlResponse) -> Iterator[Publication]:
         suffix = SUFFIX.search(label)
         text = label[: suffix.start()].strip()
         match = SERIES.match(text)
-        title = text[match.end() :] if match else text
+        title = text[match.end() :].removeprefix(".").strip() if match else text
         if not title:
             raise ValueError(f"Missing report title for {url}")
 
@@ -44,8 +43,8 @@ def _entries(response: HtmlResponse) -> Iterator[Publication]:
             context_url=response.url,
             resources=(Resource(url=url, label=label, reported_size=suffix[1]),),
             publisher="Skogsstyrelsen",
-            identifier=match[1] if match else None,
-            issued=match[2] if match else None,
+            identifier=match[0] if match else None,
+            issued=match["year"] if match else None,
             language="en" if title.endswith(("(EN)", "English summary")) else None,
         )
 
