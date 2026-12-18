@@ -23,7 +23,6 @@ STRING = pa.string()
 RESOURCE = pa.struct([(k, STRING) for k in ("url", "label", "format", "reported_size")])
 SCHEMA = pa.schema(
     [
-        ("schema_version", pa.int32()),
         ("id", STRING),
         ("source", STRING),
         ("collection", STRING),
@@ -70,6 +69,10 @@ def write_parquet(path: Path, records: list[Publication]) -> None:
 def read_parquet(path: Path) -> list[Publication]:
     records = []
     table = pq.read_table(path)
+    if "schema_version" in table.column_names:
+        if table["schema_version"].unique().to_pylist() != [1]:
+            raise ValueError(f"Unknown catalogue version in {path}")
+        table = table.drop_columns(["schema_version"])
     if not table.schema.equals(SCHEMA):
         raise ValueError(f"Unexpected catalogue schema in {path}")
     for row in table.to_pylist():
@@ -174,7 +177,8 @@ async def publish(output: Path, git_dir: Path, repo: str | None = None) -> bool:
             if records is None:
                 continue
             snapshot = serialize(records, pretty=True, minimal=True)
-            if records != previous:
+            # Upgrade a legacy partition even when its records are otherwise identical.
+            if records != previous or (prior and "schema_version" in pq.read_schema(prior).names):
                 write_parquet(path, records)
                 if repo:
                     operations.append(

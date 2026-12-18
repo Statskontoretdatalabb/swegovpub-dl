@@ -70,7 +70,8 @@ def test_snapshot(tmp_path, monkeypatch):
     data = path.read_bytes()
     rows = [json.loads(line) for line in data.splitlines()]
     assert [row["id"] for row in rows] == ["sample:b", "sample:a"]
-    assert rows[0]["schema_version"] == 1
+    assert rows[0]["source"] == "sample"
+    assert "schema_version" not in rows[0]
     assert rows[0]["resources"][0]["url"] == "https://example.org/b.pdf"
     assert "Årsrapport" in data.decode()
     assert cli.main() == 0
@@ -133,10 +134,11 @@ def test_combined_and_single_collection(tmp_path, monkeypatch):
     )
     assert cli.main() == 0
     data = path.read_text()
-    assert data.startswith('[\n  {\n    "schema_version"')
+    assert data.startswith('[\n  {\n    "id"')
     assert "Årsrapport" in data
     (row,) = json.loads(data)
     assert row["collection"] == "archive"
+    assert "schema_version" not in row and "source" not in row
     assert "description" not in row and "issued" not in row
     assert row["resources"] == [{"url": "https://example.org/0.pdf"}]
 

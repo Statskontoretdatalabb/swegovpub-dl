@@ -22,7 +22,6 @@ class Publication:
     issued: str | None = None
     identifier: str | None = None
     language: str | None = None
-    schema_version: int = 1
     creators: tuple[str, ...] = ()
     publisher: str | None = None
     description: str | None = None
@@ -41,9 +40,7 @@ class Publication:
         if not minimal:
             return asdict(self)
         fields = {
-            "schema_version": self.schema_version,
             "id": self.id,
-            "source": self.source,
             "collection": self.collection,
             "title": self.title,
             "identifier": self.identifier,

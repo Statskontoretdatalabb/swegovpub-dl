@@ -155,3 +155,20 @@ def test_reorder_only_change_updates_both_catalogues(tmp_path, collections):
     assert publisher.read_parquet(full) == rows
     git = json.loads((tmp_path / "publications/sample.json").read_bytes())
     assert [r["id"] for r in git] == [r.id for r in rows]
+
+
+def test_migrate_legacy_catalogue_without_content_changes(tmp_path, collections):
+    rows = list(collections.values())
+    full = tmp_path / "data/sample.parquet"
+    publisher.write_parquet(full, rows)
+    table = publisher.pq.read_table(full)
+    versions = publisher.pa.array([1] * len(rows), type=publisher.pa.int32())
+    publisher.pq.write_table(table.add_column(0, "schema_version", versions), full)
+    assert publisher.read_parquet(full) == rows
+    assert asyncio.run(publisher.publish(tmp_path, tmp_path))
+    schema = publisher.pq.read_schema(full)
+    assert "schema_version" not in schema.names
+    assert "source" in schema.names
+    assert publisher.read_parquet(full) == rows
+    git = json.loads((tmp_path / "publications/sample.json").read_bytes())
+    assert all("schema_version" not in r and "source" not in r for r in git)
