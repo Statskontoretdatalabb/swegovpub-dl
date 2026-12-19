@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from hashlib import sha256
 from urllib.parse import urldefrag, urlsplit
 
@@ -66,7 +67,17 @@ class PdfListSpider(scrapy.Spider):
                 raise ValueError(f"Missing {marker} in {cls.name}")
 
 
+def sitevision_modified(url: str) -> str | None:
+    """The file version in a Sitevision download path is Unix milliseconds."""
+    match = re.match(r"/download/[^/]+/(\d{13})/", urlsplit(url).path)
+    if match:
+        return datetime.fromtimestamp(int(match[1]) // 1000, UTC).isoformat()
+    return None
+
+
 class SitevisionSpider(PdfListSpider):
+    include_file_timestamp = False
+
     def record(self, response, link, url):
         label = " ".join(" ".join(link.xpath("./text()").getall()).split())
         match = re.match(r"/download/([^/]+)/", urlsplit(url).path)
@@ -76,4 +87,7 @@ class SitevisionSpider(PdfListSpider):
             label,
             key=match[1] if match else None,
             size=file_size(text(link, ".env-assistive-text")),
+            raw_source_metadata={"file_modified": stamp}
+            if self.include_file_timestamp and (stamp := sitevision_modified(url))
+            else {},
         )

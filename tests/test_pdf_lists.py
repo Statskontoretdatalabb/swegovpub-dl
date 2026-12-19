@@ -167,3 +167,57 @@ def test_reject_missing_historical_marker():
     rows = parse("arn", '<div class="t-rte"><p><a href="r.pdf">ARN 2025</a>', "annual-accounts")
     with pytest.raises(ValueError, match="2014"):
         spider.check(rows * spider.minimum)
+
+
+def test_sitevision_modification_is_not_an_issue_date():
+    (item,) = parse(
+        "mfof",
+        """
+        <div class="sv-collapsible-content"><a href="/download/18.ab/1787210099239/report.pdf">
+        Rapport 2024</a></div>""",
+    )
+    assert item.raw_source_metadata["file_modified"] == "2026-08-20T07:14:59+00:00"
+    assert item.issued is item.modified is None
+    assert "file_modified" not in str(item.to_dict(minimal=True))
+
+
+def test_ebm_consultations_with_shared_file_and_machine_dates():
+    first, second = parse(
+        "ekobrottsmyndigheten",
+        """
+        <a href="/a.pdf" class="download__file"><span class="file-item-title">
+        2023-10-02 Yttrande om förslaget</span></a>
+        <a href="/a.pdf" class="download__file"><span class="file-item-title">Yttrande om SOU 2025:96</span>
+        <time class="download__date" datetime="2026-02-05"></time></a>""",
+        "consultations",
+    )
+    assert first.issued == "2026-02-05"
+    assert second.issued == "2023-10-02"
+    assert first.id != second.id
+    assert second.title == "Yttrande om förslaget"
+
+
+def test_ebm_undated_items_keep_order_and_reporting_periods():
+    period, undated = parse(
+        "ekobrottsmyndigheten",
+        """
+        <a href="/wp-content/uploads/2026/01/a.pdf" class="download__file">
+        <span class="file-item-title">Budgetunderlag 2027–2029</span></a>
+        <a href="/b.pdf" class="download__file"><span class="file-item-title">Årsredovisning 2025</span></a>
+    """,
+        "accounts",
+    )
+    assert period.title.startswith("Budget")
+    assert period.issued is undated.issued is None
+
+
+def test_ebm_printed_date_takes_priority_over_conflicting_listing_date():
+    (row,) = parse(
+        "ekobrottsmyndigheten",
+        """
+        <a href="/a.pdf" class="download__file"><span class="file-item-title">
+        2025-04-10 Yttrande</span><time class="download__date" datetime="2025-04-01"></time></a>""",
+        "consultations",
+    )
+    assert row.issued == "2025-04-10"
+    assert row.raw_source_metadata == {"listing_date": "2025-04-01"}
