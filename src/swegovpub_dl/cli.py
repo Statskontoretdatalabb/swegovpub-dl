@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 from .discovery import discover
 from .models import Publication
-from .sources import SOURCES
+from .sources import SOURCES, available
 
 
 def _keep_diagnostic(record: logging.LogRecord) -> bool:
@@ -76,12 +76,13 @@ def main() -> int:
         parser.error("--warn-on-timeout requires --check")
     if args.list_sources:
         for name, parts in sorted(SOURCES.items()):
-            print(f"{name}: {', '.join(parts)}")
+            names = [key if key in parts else f"{key} (opt-in)" for key in available(name)]
+            print(f"{name}: {', '.join(names)}")
         return 0
     if not args.source and (not args.check or args.collection):
         parser.error("choose a source or pass --check or --list-sources")
-    if args.collection and args.collection not in SOURCES[args.source]:
-        parser.error(f"unknown collection, choose from {', '.join(SOURCES[args.source])}")
+    if args.collection and args.collection not in available(args.source):
+        parser.error(f"unknown collection, choose from {', '.join(available(args.source))}")
     if args.output and args.output.suffix not in {".json", ".jsonl"}:
         parser.error("output must end in .json or .jsonl")
     logger = logging.getLogger("scrapy.core.downloader.handlers._base_streaming")

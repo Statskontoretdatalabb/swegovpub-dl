@@ -1,10 +1,10 @@
 import re
-from urllib.parse import parse_qs, urlsplit
-
-import scrapy
+from hashlib import sha256
+from urllib.parse import urlsplit
 
 from ...models import Publication, Resource
 from .._pdf import PdfListSpider, file_size, pdf_url, text
+from .listing import Listing
 
 BASE = "https://www.barnombudsmannen.se/om-oss/"
 
@@ -18,70 +18,114 @@ class Accounts(PdfListSpider):
     markers = ("Årsredovisning 2018", "budgetunderlag 2020")
 
 
-class AnnualReports(scrapy.Spider):
-    name = "barnombudsmannen.annual-reports"
-    allowed_domains = ("barnombudsmannen.se",)
-    start_urls = (BASE + "vart-uppdrag/arsrapporter/",)
+def files(response):
+    seen = set()
+    for link in response.css("main a[href]"):
+        url = pdf_url(response, link)
+        if url and url not in seen:
+            seen.add(url)
+            label = text(link)
+            yield Resource(url, label, reported_size=file_size(label))
 
-    def parse(self, response, page=1, last=None):
-        summary = text(response, ".pagination__summary")
-        match = re.fullmatch(r"Visar sida (\d+) av (\d+)", summary)
-        if not match or int(match[1]) != page or (last and int(match[2]) != last):
-            raise ValueError(f"Unexpected pagination: {summary}")
-        last = int(match[2])
-        if page == 1:
-            self.urls = {}
-        rows = response.css(".publication-list__results > li")
-        if not rows:
-            raise ValueError("Missing annual reports")
-        for row in rows:
-            url = response.urljoin(
-                row.css(".publication-list__results__item__content__link::attr(href)").get()
-            )
-            if url in self.urls:
-                raise ValueError(f"Repeated report {url}")
-            self.urls[url] = None
-        if page < last:
-            for href in response.css("main a[href]::attr(href)").getall():
-                if parse_qs(urlsplit(href).query).get("pageindex") == [str(page + 1)]:
-                    yield response.follow(href, cb_kwargs={"page": page + 1, "last": last})
-                    return
-            raise ValueError("Missing next annual reports page")
-        for url in self.urls:
-            yield scrapy.Request(url, self.detail, cb_kwargs={"url": url})
 
-    def detail(self, response, url):
-        year = text(response, ".publication-page__content__category__label")
-        if not re.fullmatch(r"\d{4}", year):
-            raise ValueError(f"Missing report year for {url}")
+class Publications(Listing):
+    name = "barnombudsmannen.publications"
+    start_urls = ("https://www.barnombudsmannen.se/stallningstaganden/publikationer/",)
+    list_class = "publication-list"
+    supersedes = ("annual-reports",)
+
+    def extract(self, response):
+        labels = [text(n) for n in response.css(".publication-page__content__category__label")]
+        if not labels or not re.fullmatch(r"\d{4}", labels[0]):
+            raise ValueError(f"Missing publication year for {response.url}")
+        year, *categories = labels
         primary = response.css("main a.download[href]")
-        if not primary or not pdf_url(response, primary[0]):
-            raise ValueError(f"Missing annual report for {url}")
-        resources = []
-        attachments = response.css("main .info-box__inner__link__list__item__element[href]")
-        for link in [*primary, *attachments]:
-            if pdf := pdf_url(response, link):
-                label = text(link)
-                resources.append(Resource(pdf, label, reported_size=file_size(label)))
-        self.urls[url] = Publication(
-            id=f"barnombudsmannen:annual-reports:{year}",
+        if not primary or not (url := pdf_url(response, primary[0])):
+            raise ValueError(f"Missing publication PDF for {response.url}")
+        resources = sorted(files(response), key=lambda r: r.url != url)
+        slug = urlsplit(response.url).path.rstrip("/").split("/")[-1]
+        # The 2023 annual report is missing the category on its detail page.
+        if "Årsrapport" in categories or slug == f"arsrapport-{year}":
+            key = f"annual-reports:{year}"
+            categories = ["Årsrapport"]
+        else:
+            key = f"publications:{slug}"
+        yield Publication(
+            id=f"barnombudsmannen:{key}",
             source="barnombudsmannen",
-            collection="annual-reports",
+            collection="publications",
             title=text(response, "main h1"),
             context_url=response.url,
             issued=year,
             publisher="Barnombudsmannen",
+            subjects=tuple(categories),
             description=text(response, ".preamble") or None,
             resources=tuple(resources),
         )
-        # Requests can complete out of order. Emit only a complete, ordered listing.
-        if all(self.urls.values()):
-            yield from self.urls.values()
 
     @staticmethod
     def check(records):
-        if len(records) < 15 or not any(r.issued == "2010" for r in records):
-            raise ValueError("Incomplete annual reports archive")
+        annual = {r.issued for r in records if "Årsrapport" in r.subjects}
+        if len(records) < 75 or len(annual) < 17 or not {"2010", "2023"} <= annual:
+            raise ValueError("Incomplete publications archive")
 
 
-COLLECTIONS = {"annual-reports": AnnualReports, "accounts": Accounts}
+class Assignments(Listing):
+    name = "barnombudsmannen.assignments"
+    start_urls = (BASE + "regeringsuppdrag/",)
+    list_class = "article-list"
+
+    def extract(self, response):
+        heading = text(response, "h1.commission-page__headline")
+        status = text(response, ".commission-page__category__name")
+        if not heading or not status:
+            raise ValueError(f"Missing assignment details for {response.url}")
+        docket = response.xpath(
+            '//span[normalize-space(.)="Dnr:"]/following-sibling::span[1]/text()'
+        ).get()
+        reports = []
+        for resource in files(response):
+            label = resource.label
+            if re.match(r"(Samtyckesblankett|Brev till |Anmälningsblankett)", label, re.IGNORECASE):
+                continue
+            if re.match(r"Bilaga", label, re.IGNORECASE) and reports:
+                reports[-1].append(resource)
+            else:
+                reports.append([resource])
+        for report in reports:
+            first = report[0]
+            title = re.sub(r"\s*\([^()]*PDF\)$", "", first.label, flags=re.IGNORECASE)
+            if not title or title.startswith("Läs "):
+                title = heading
+            yield Publication(
+                id="barnombudsmannen:assignments:" + sha256(first.url.encode()).hexdigest(),
+                source="barnombudsmannen",
+                collection="assignments",
+                title=title,
+                publisher="Barnombudsmannen",
+                context_url=response.url,
+                resources=tuple(report),
+                raw_source_metadata={
+                    "assignment": heading,
+                    "status": status,
+                    **({"dnr": docket.strip()} if docket else {}),
+                },
+            )
+
+    @staticmethod
+    def check(records):
+        if len(records) < 14 or not any("förskolan" in r.title for r in records):
+            raise ValueError("Incomplete assignment reports")
+
+
+def select_records(earlier, records):
+    """Prefer the publication page when an assignment links to the same report."""
+    known = {f.url for r in earlier if r.collection == "publications" for f in r.resources}
+    return [
+        r
+        for r in records
+        if r.collection != "assignments" or any(f.url not in known for f in r.resources)
+    ]
+
+
+COLLECTIONS = {"publications": Publications, "assignments": Assignments, "accounts": Accounts}

@@ -27,3 +27,18 @@ SOURCES = {
     "skogsstyrelsen": skogsstyrelsen.COLLECTIONS,
     "spelinspektionen": spelinspektionen.COLLECTIONS,
 }
+
+
+def available(source):
+    """Include collections that require explicit selection."""
+    return {**SOURCES[source], **OPTIONAL.get(source, {})}
+
+
+OPTIONAL = {"revisorsinspektionen": {"praxis": revisorsinspektionen.Praxis}}
+
+
+def select_records(source, earlier, current):
+    """Apply source-specific cross-listing rules in registry order."""
+    if source == "barnombudsmannen":
+        return barnombudsmannen.select_records(earlier, current)
+    return current

@@ -1,12 +1,13 @@
 """Shared discovery and validation for the CLI and the asyncio API."""
 
+from collections.abc import Sequence
 from urllib.parse import urlsplit
 
 from scrapy import signals
 from scrapy.crawler import AsyncCrawlerRunner
 
 from .models import Publication
-from .sources import SOURCES
+from .sources import SOURCES, available, select_records
 
 SETTINGS = {
     "DOWNLOAD_VERIFY_CERTIFICATES": True,
@@ -46,21 +47,33 @@ def checked_records(
         if unique.setdefault(item.id, item) != item:
             raise ValueError(f"Conflicting records for {item.id}")
     records = list(unique.values())
-    SOURCES[source][collection].check(records)
+    available(source)[collection].check(records)
     return records
 
 
-async def _crawl(source: str, collection: str) -> list[Publication]:
+async def _crawl(
+    source: str,
+    collection: str,
+    previous: Sequence[Publication],
+    empty_pages: dict[str, str] | None,
+) -> list[Publication]:
     """Reuse the caller's event loop without installing a process-wide reactor."""
     runner = AsyncCrawlerRunner(SETTINGS)
-    crawler = runner.create_crawler(SOURCES[source][collection])
+    crawler = runner.create_crawler(available(source)[collection])
     items: list[Publication] = []
 
     def collect(item):
         items.append(item)
 
     crawler.signals.connect(collect, signal=signals.item_scraped)
-    await runner.crawl(crawler)
+    options = {}
+    empty = dict(empty_pages or {})
+    if getattr(available(source)[collection], "incremental", False):
+        options["empty_pages"] = empty
+        options["previous"] = [
+            r for r in previous if r.source == source and r.collection == collection
+        ]
+    await runner.crawl(crawler, **options)
 
     stats = crawler.stats.get_stats()
     requests = stats.get("downloader/request_count", 0)
@@ -77,21 +90,38 @@ async def _crawl(source: str, collection: str) -> list[Publication]:
         )
     ):
         raise ValueError(f"{source} crawl incomplete. Check the request and parser errors.")
-    return checked_records(source, items, collection)
+    records = checked_records(source, items, collection)
+    if empty_pages is not None:
+        empty_pages.clear()
+        empty_pages.update(empty)
+    return records
 
 
-async def discover(source: str, collection: str | None = None) -> list[Publication]:
-    """Return publications in collection order, preserving each spider's listing order."""
+async def discover(
+    source: str,
+    collection: str | None = None,
+    *,
+    previous: Sequence[Publication] = (),
+    empty_pages: dict[str, str] | None = None,
+) -> list[Publication]:
+    """Reuse unchanged pages from a full snapshot.
+
+    For one collection, pass a mutable empty_pages mapping to also remember
+    checked pages without PDFs. Only a successful crawl updates the mapping.
+    """
     if source not in SOURCES:
         raise ValueError(f"Unknown source: {source}")
     if collection is not None:
-        if collection not in SOURCES[source]:
+        if collection not in available(source):
             raise ValueError(f"Unknown collection for {source}: {collection}")
-        return await _crawl(source, collection)
+        return await _crawl(source, collection, previous, empty_pages)
 
+    if empty_pages is not None:
+        raise ValueError("empty_pages requires a collection")
     records = []
     for name in SOURCES[source]:
-        records.extend(await _crawl(source, name))
+        current = await _crawl(source, name, previous, None)
+        records.extend(select_records(source, records, current))
     if len({r.id for r in records}) != len(records):
         raise ValueError(f"Overlapping collection IDs for {source}")
     return records

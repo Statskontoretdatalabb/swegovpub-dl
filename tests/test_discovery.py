@@ -195,3 +195,34 @@ def test_known_timeout_requires_explicit_opt_in_and_a_healthy_collection(monkeyp
     error = TimeoutError("No response")
     args.extend(["sample", "--collection", "website"])
     assert cli.main() == 1
+
+
+def test_incremental_state_is_scoped_and_only_saved_after_validation(monkeypatch):
+    class Incremental(Spider):
+        name = "sample.website"
+        incremental = True
+        valid = True
+
+        async def start(self):
+            assert self.previous == [publication("a")]
+            self.empty_pages.clear()
+            self.empty_pages["fresh"] = "2026-01-01"
+            yield publication("b")
+
+        @classmethod
+        def check(cls, records):
+            if not cls.valid:
+                raise ValueError("bad snapshot")
+
+    monkeypatch.setitem(SOURCES["sample"], "website", Incremental)
+    prior = [publication("a"), replace(publication("b"), collection="other")]
+    state = {"old": "2025-01-01"}
+    Incremental.valid = False
+    with pytest.raises(ValueError, match="bad snapshot"):
+        asyncio.run(discover("sample", "website", previous=prior, empty_pages=state))
+    assert state == {"old": "2025-01-01"}
+    Incremental.valid = True
+    assert asyncio.run(discover("sample", "website", previous=prior, empty_pages=state)) == [
+        publication("b")
+    ]
+    assert state == {"fresh": "2026-01-01"}
