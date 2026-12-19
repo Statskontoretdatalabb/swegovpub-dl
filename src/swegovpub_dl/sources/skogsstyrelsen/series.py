@@ -41,4 +41,4 @@ def normalized_identifier(match: re.Match[str] | None) -> str | None:
 def series_order(record: Publication) -> tuple[bool, ReportId | None]:
     # Stable sorting keeps ties and unnumbered entries in their original relative order.
     number = parse_report_id(record.identifier)
-    return number is None, number
+    return number is not None, number

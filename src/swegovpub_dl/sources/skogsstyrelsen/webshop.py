@@ -112,7 +112,7 @@ class WebshopSpider(scrapy.Spider):
         if len(self.seen) < total:
             yield self.request_page()
         else:
-            yield from sorted(self.records, key=series_order)
+            yield from sorted(self.records, key=series_order, reverse=True)
 
     @staticmethod
     def check(records: list[Publication]) -> None:

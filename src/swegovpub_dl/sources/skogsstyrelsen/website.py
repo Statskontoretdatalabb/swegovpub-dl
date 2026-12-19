@@ -17,7 +17,7 @@ SUFFIX = re.compile(r"(?:\.\s*pdf)?(?:\s+-\s+([\d.,]+\s*[KMG]B))?$", re.IGNORECA
 
 
 def parse_listing(response: HtmlResponse) -> Iterator[Publication]:
-    yield from sorted(_entries(response), key=series_order)
+    yield from sorted(_entries(response), key=series_order, reverse=True)
 
 
 def _entries(response: HtmlResponse) -> Iterator[Publication]:

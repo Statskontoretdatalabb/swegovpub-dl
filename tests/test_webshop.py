@@ -48,7 +48,7 @@ def test_webshop_paginates_by_articles_and_keeps_all_pdfs():
     records = checked_records(
         "skogsstyrelsen", list(spider.parse(page(4, report, other))), "webshop"
     )
-    comparison, notice, booklet = records
+    notice, comparison, booklet = records
     assert booklet.identifier is booklet.issued is None
     assert notice.identifier == "Meddelande 2008:02"
     assert notice.title == "Rekommendationer"
@@ -98,7 +98,7 @@ def test_webshop_orders_lettered_reports_and_preserves_unnumbered_order():
     articles = [article(i, name, f"{i}.pdf") for i, name in enumerate(names)]
     records = list(WebshopSpider().parse(page(len(names), *articles)))
     assert [r.raw_source_metadata["name"] for r in records] == [
-        names[i] for i in [6, 5, 4, 2, 1, 0, 3]
+        names[i] for i in [1, 2, 4, 5, 6, 0, 3]
     ]
 
 

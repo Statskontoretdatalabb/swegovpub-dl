@@ -6,4 +6,4 @@ from .website import WebsiteSpider, parse_listing
 
 __all__ = ["COLLECTIONS", "ReportId", "parse_listing", "parse_report_id"]
 
-COLLECTIONS = {"webshop": WebshopSpider, "website": WebsiteSpider}
+COLLECTIONS = {"website": WebsiteSpider, "webshop": WebshopSpider}
