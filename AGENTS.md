@@ -26,9 +26,11 @@ Use [add-source](.agents/skills/swegovpub-add-source/SKILL.md) or
 
 - Register each agency's package under src/swegovpub_dl/sources/ in SOURCES.
   Its COLLECTIONS maps stable names to spiders. Separate independently failing
-  catalogues within an agency. Keep selectors, navigation and checks local.
+  catalogues within an agency. Register opt-in collections in OPTIONAL instead.
+  Keep selectors, navigation, audits and checks local.
 - Emit records in listing order, even when detail requests complete out of order.
-  Preserve collection order and use stable IDs for matching only.
+  Preserve collection order and use stable IDs for matching only. For dated
+  series, sort newest first with stable ties. Keep undated entries in source order.
 - Schedule requests through Scrapy. Prefer public feeds or APIs to browsers.
   Keep TLS verification, throttling and robots enabled. Never broaden exceptions.
 - Keep discovery independent of publishing. Leave PDF acquisition, hashing,
@@ -42,6 +44,10 @@ Use [add-source](.agents/skills/swegovpub-add-source/SKILL.md) or
 - Keep minimal JSON fields explicitly allowlisted. Coordinate model changes with
   [swegovpub-catalogue](https://github.com/Statskontoretdatalabb/swegovpub-catalogue),
   which owns the Parquet schema, publication tests and daily refresh.
+- Incremental spiders can reuse a complete page only when its sitemap stamp and
+  parser version match. Verify listing membership and order on every run.
+  Store empty-page markers in Parquet metadata. Keep uncached discovery working.
+  Declare replaced collections in `supersedes` and verify migration before publishing.
 
 ## Verification
 
