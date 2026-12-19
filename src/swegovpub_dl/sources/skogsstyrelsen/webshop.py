@@ -9,7 +9,7 @@ from scrapy.http import JsonRequest, TextResponse
 from w3lib.html import remove_tags, replace_entities
 
 from ...models import Publication, Resource
-from .series import SERIES, series_order
+from .series import SERIES, normalized_identifier, series_order
 
 API = "https://shop.skogsstyrelsen.se/backend/jsonrpc/v1?webshop=9098&auth=&session=&language=sv"
 FIELDS = {
@@ -53,7 +53,7 @@ def parse_article(article: dict) -> Publication | None:
         source="skogsstyrelsen",
         collection="webshop",
         title=title,
-        identifier=match[0] if match else None,
+        identifier=normalized_identifier(match),
         issued=match["year"] if match else None,
         article_number=article.get("articleNumber") or None,
         context_url=article["url"]["sv"],

@@ -38,22 +38,24 @@ def test_listing():
     assert [p.identifier for p in records] == [
         "Meddelande 2017:03",
         "Rapport 2017:06",
-        "Rapport 2022 20",
-        "Rapport 2023-01",
-        "Rapport 2023-10",
-        "Rapport 2023-10",
+        "Rapport 2022:20",
+        "Rapport 2023:01",
+        "Rapport 2023:10",
+        "Rapport 2023:10",
     ]
     assert all(p.context_url == LISTING for p in records)
-    pair = [p for p in records if p.identifier == "Rapport 2023-10"]
+    pair = [p for p in records if p.identifier == "Rapport 2023:10"]
     assert len({p.id for p in pair}) == 2
     assert [p.language for p in pair] == ["en", None]
     assert "Effektanalys av några skogliga åtgärder" in {p.title for p in pair}
     by_number = {p.identifier: p for p in records}
     assert by_number["Meddelande 2017:03"].title == "Regeringsuppdrag"
     assert by_number["Rapport 2017:06"].title == "Skogsstyrelsens återväxtuppföljning"
-    assert by_number["Rapport 2023-01"].title == "Utvärdering"
-    report = by_number["Rapport 2022 20"]
+    assert by_number["Rapport 2023:01"].title == "Utvärdering"
+    report = by_number["Rapport 2022:20"]
     assert report.issued == "2022"
+    assert report.resources[0].label.startswith("Rapport 2022 20 ")
+    assert report.to_dict(minimal=True)["identifier"] == "Rapport 2022:20"
     assert report.resources[0].url == "https://www.skogsstyrelsen.se/reports/2022-20.PDF?v=3"
     assert report.resources[0].label.endswith("1,17 MB")
 
@@ -66,11 +68,11 @@ def test_backfilled_report_inserts_before_later_number():
     )
     html = f'<main><ul class="file-list">{links}</ul></main>'
     assert [p.identifier for p in parse_listing(response(html.encode()))] == [
-        "Rapport 2025-20",
-        "Rapport 2026-2",
-        "Rapport 2026-12",
-        "Rapport 2026-15",
-        "Rapport 2026-16",
+        "Rapport 2025:20",
+        "Rapport 2026:02",
+        "Rapport 2026:12",
+        "Rapport 2026:15",
+        "Rapport 2026:16",
     ]
 
 

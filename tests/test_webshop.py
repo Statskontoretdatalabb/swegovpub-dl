@@ -50,6 +50,7 @@ def test_webshop_paginates_by_articles_and_keeps_all_pdfs():
     )
     comparison, notice, booklet = records
     assert booklet.identifier is booklet.issued is None
+    assert notice.identifier == "Meddelande 2008:02"
     assert notice.title == "Rekommendationer"
     assert notice.raw_source_metadata["name"] == pair["name"]["sv"]
     assert notice.description == "Skog & mark. 22 sidor"
@@ -109,6 +110,14 @@ def test_missing_attachments_field_is_a_schema_error():
 def test_repeated_series_number_in_original_title():
     label = "Rapport 2009:8 Produktionsanalys i Gävleborgs län Rapport 2009:8"
     item = parse_article(article(4646174, label, "report.pdf"))
-    assert item.identifier == "Rapport 2009:8"
+    assert item.identifier == "Rapport 2009:08"
     assert item.title == "Produktionsanalys i Gävleborgs län"
     assert item.raw_source_metadata["name"] == label
+
+
+def test_normalize_lettered_number_without_changing_original():
+    label = "Skador på skog Rappport 2001:8O"
+    item = parse_article(article(1, label, "file.pdf"))
+    assert item.identifier == "Rapport 2001:08o"
+    assert item.raw_source_metadata["name"] == label
+    assert item.title == "Skador på skog"

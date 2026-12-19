@@ -10,7 +10,7 @@ import scrapy
 from scrapy.http import HtmlResponse
 
 from ...models import Publication, Resource
-from .series import SERIES, series_order
+from .series import SERIES, normalized_identifier, series_order
 
 LISTING = "https://www.skogsstyrelsen.se/om-oss/rapporter-bocker-och-broschyrer/"
 SUFFIX = re.compile(r"(?:\.\s*pdf)?(?:\s+-\s+([\d.,]+\s*[KMG]B))?$", re.IGNORECASE)
@@ -43,7 +43,7 @@ def _entries(response: HtmlResponse) -> Iterator[Publication]:
             context_url=response.url,
             resources=(Resource(url=url, label=label, reported_size=suffix[1]),),
             publisher="Skogsstyrelsen",
-            identifier=match[0] if match else None,
+            identifier=normalized_identifier(match),
             issued=match["year"] if match else None,
             language="en" if title.endswith(("(EN)", "English summary")) else None,
         )
@@ -61,8 +61,8 @@ class WebsiteSpider(scrapy.Spider):
     @staticmethod
     def check(records: list[Publication]) -> None:
         # Guard against a partial listing and accidental merging of translations.
-        pair = [r for r in records if r.identifier == "Rapport 2023-10"]
+        pair = [r for r in records if r.identifier == "Rapport 2023:10"]
         if len(pair) < 2 or not any(r.language == "en" for r in pair):
-            raise ValueError("Expected both editions of Rapport 2023-10")
+            raise ValueError("Expected both editions of Rapport 2023:10")
         if not any(r.issued == "2017" for r in records):
             raise ValueError("Older reports (2017) missing from the listing")
