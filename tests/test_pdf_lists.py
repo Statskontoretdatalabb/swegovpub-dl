@@ -15,6 +15,7 @@ def parse(source, body, collection="reports"):
     ("source", "collection", "container", "title"),
     [
         ("arn", "annual-accounts", '<div class="t-rte"><p>', "ARN Årsredovisning 2014"),
+        ("barnombudsmannen", "accounts", "<main><p>", "Barnombudsmannens budgetunderlag 2020-2022"),
         ("revisorsinspektionen", "annual-accounts", "<main><p>", "Årsredovisning 2013"),
     ],
 )
